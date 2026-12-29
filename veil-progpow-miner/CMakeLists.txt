@@ -52,17 +52,22 @@ function(configureProject)
 	endif()
 endfunction()
 
-# On macOS, boost@1.85 is keg-only and not on the default search path.
-# Auto-detect the Homebrew prefix so brew patch bumps don't break the build,
-# and leave BOOST_ROOT unset elsewhere (Linux/Windows use system/vcpkg Boost).
+# On macOS, use what scripts/macos-boost.sh built, or a boost@1.85 that Homebrew
+# installed before it disabled the formula. Linux and Windows use system/vcpkg
+# Boost, so BOOST_ROOT stays unset there.
 if (APPLE)
-    execute_process(
-        COMMAND brew --prefix boost@1.85
-        OUTPUT_VARIABLE BREW_BOOST_PREFIX
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET)
-    if (BREW_BOOST_PREFIX AND EXISTS "${BREW_BOOST_PREFIX}")
-        set(BOOST_ROOT "${BREW_BOOST_PREFIX}")
+    if (NOT BOOST_ROOT AND EXISTS "$ENV{HOME}/.veil-boost-1.85")
+        set(BOOST_ROOT "$ENV{HOME}/.veil-boost-1.85")
+    endif()
+    if (NOT BOOST_ROOT)
+        execute_process(
+            COMMAND brew --prefix boost@1.85
+            OUTPUT_VARIABLE BREW_BOOST_PREFIX
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET)
+        if (BREW_BOOST_PREFIX AND EXISTS "${BREW_BOOST_PREFIX}")
+            set(BOOST_ROOT "${BREW_BOOST_PREFIX}")
+        endif()
     endif()
     # Homebrew ships .a alongside .dylib for both of these. Prefer the archives
     # so the binary survives a brew upgrade that bumps a soname.

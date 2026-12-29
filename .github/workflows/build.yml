@@ -26,7 +26,11 @@ jobs:
           git clone --depth 1 https://github.com/hunter-packages/disabled-mode cmake/Hunter/disabled-mode
 
       - name: Dependencies
-        run: brew install cmake boost@1.85 openssl@3 pkg-config
+        run: brew install cmake openssl@3 pkg-config
+
+      # Homebrew disabled boost@1.85, and newer boost dropped APIs we use
+      - name: Boost 1.85
+        run: scripts/macos-boost.sh
 
       - name: Configure
         shell: bash
