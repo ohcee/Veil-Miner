@@ -293,7 +293,10 @@ private:
     // a single device GPU should need a speed of 286 Mh/s
     // before it consumes the whole 2^32 segment
     uint64_t m_nonce_scrambler;
-    unsigned int m_nonce_segment_with = 32;
+    // Each device searches 2^width nonces before it runs into the range of the next one.
+    // At 32 a 42 Mh/s card gets there in about 100 seconds, so any job that lives longer
+    // makes devices repeat each other and submit duplicate shares, which some pools ban for.
+    unsigned int m_nonce_segment_with = 40;
 
     // Wrappers for hardware monitoring libraries and their mappers
     wrap_nvml_handle* nvmlh = nullptr;
