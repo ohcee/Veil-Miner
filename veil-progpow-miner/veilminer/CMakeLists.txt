@@ -36,6 +36,13 @@ target_include_directories(CLI11_bundled INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(veilminer PRIVATE ethcore poolprotocols devcore veilminer-buildinfo CLI11_bundled Boost::system)
 
+# UpdateCheck asks GitHub for the latest release over TLS
+find_package(OpenSSL REQUIRED)
+target_link_libraries(veilminer PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+if(WIN32)
+	target_link_libraries(veilminer PRIVATE crypt32)
+endif()
+
 if(ETHDBUS)
 	find_package(PkgConfig)
 	set( ENV{PKG_CONFIG_PATH} "$ENV{PKG_CONFIG_PATH}:/usr/lib/x86_64-linux-gnu/pkgconfig" )
