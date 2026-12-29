@@ -23,7 +23,8 @@ PoolManager::PoolManager(PoolSettings _settings)
   : m_Settings(std::move(_settings)),
     m_io_strand(g_io_service),
     m_failovertimer(g_io_service),
-    m_submithrtimer(g_io_service)
+    m_submithrtimer(g_io_service),
+    m_reconnecttimer(g_io_service)
 {
     m_this = this;
 
@@ -153,7 +154,28 @@ void PoolManager::setClientHandlers()
             // Suspend mining and submit new connection request
             cnote << "No connection. Suspend mining ...";
             Farm::f().pause();
-            g_io_service.post(m_io_strand.wrap(boost::bind(&PoolManager::rotateConnect, this)));
+
+            unsigned delay = p_client->retryDelay();
+            if (delay && m_Settings.connections.size() > 1)
+            {
+                // Move on to the next pool, this one stays in the list
+                m_connectionAttempt = m_Settings.connectionMaxRetries;
+                delay = 10;
+            }
+            if (delay)
+            {
+                cnote << "Next connection attempt in " << delay << " seconds";
+                m_reconnecttimer.expires_from_now(boost::posix_time::seconds(delay));
+                m_reconnecttimer.async_wait(
+                    m_io_strand.wrap([this](boost::system::error_code const& ec) {
+                        if (!ec && !m_stopping.load(std::memory_order_relaxed))
+                            rotateConnect();
+                    }));
+            }
+            else
+            {
+                g_io_service.post(m_io_strand.wrap(boost::bind(&PoolManager::rotateConnect, this)));
+            }
         }
     });
 
@@ -248,6 +270,7 @@ void PoolManager::stop()
             // Stop timing actors
             m_failovertimer.cancel();
             m_submithrtimer.cancel();
+            m_reconnecttimer.cancel();
 
             if (Farm::f().isMining())
             {

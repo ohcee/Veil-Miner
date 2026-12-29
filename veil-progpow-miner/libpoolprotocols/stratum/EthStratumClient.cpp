@@ -1,6 +1,7 @@
 #include <veilminer/buildinfo.h>
 #include <libdevcore/Log.h>
 #include <ethash/ethash.hpp>
+#include <boost/algorithm/string/predicate.hpp>
 #include <libpoolprotocols/stratum/arith_uint256.h>
 
 
@@ -13,6 +14,22 @@
 
 using boost::asio::ip::tcp;
 using namespace boost::placeholders;
+
+// Wait this long before trying a pool that says we are banned
+static constexpr unsigned c_banRetrySeconds = 120;
+
+static bool containsNoCase(std::string const& _text, char const* _what)
+{
+    return boost::algorithm::icontains(_text, _what);
+}
+
+// The pool dropped our login but left the socket open. Every further share on
+// this connection is refused, so the only way out is to log in again.
+static bool isLoginLost(std::string const& _reason)
+{
+    return containsNoCase(_reason, "unauthenticated") ||
+           containsNoCase(_reason, "unauthorized") || containsNoCase(_reason, "not subscribed");
+}
 
 EthStratumClient::EthStratumClient(int worktimeout, int responsetimeout)
   : PoolClient(),
@@ -762,6 +779,18 @@ void EthStratumClient::processResponse(Json::Value& responseObject)
         Json::Value jResult = responseObject.get("result", Json::Value::null);
         std::chrono::milliseconds response_delay_ms(0);
 
+        // A ban is temporary. Do not take it for a failed negotiation or a bad login,
+        // both of which discard the connection for good.
+        if ((_id == 1 || _id == 3) && !_isSuccess && containsNoCase(_errReason, "banned"))
+        {
+            dequeue_response_plea();
+            m_authpending.store(false, std::memory_order_relaxed);
+            m_retryDelay = c_banRetrySeconds;
+            cwarn << "Pool refused the login : " << _errReason;
+            m_io_service.post(m_io_strand.wrap(boost::bind(&EthStratumClient::disconnect, this)));
+            return;
+        }
+
         if (_id == 1)
         {
             response_delay_ms = dequeue_response_plea();
@@ -1126,6 +1155,13 @@ void EthStratumClient::processResponse(Json::Value& responseObject)
                           << (_errReason.empty() ? "Unspecified" : _errReason);
                     m_onSolutionRejected(response_delay_ms, miner_index);
                 }
+                if (isLoginLost(_errReason))
+                {
+                    cwarn << "Pool lost our login. Reconnecting ...";
+                    m_io_service.post(
+                        m_io_strand.wrap(boost::bind(&EthStratumClient::disconnect, this)));
+                    return;
+                }
             }
         }
 
@@ -1160,6 +1196,13 @@ void EthStratumClient::processResponse(Json::Value& responseObject)
                     cwarn << "Reject reason : "
                           << (_errReason.empty() ? "Unspecified" : _errReason);
                     m_onSolutionRejected(response_delay_ms, miner_index);
+                }
+                if (isLoginLost(_errReason))
+                {
+                    cwarn << "Pool lost our login. Reconnecting ...";
+                    m_io_service.post(
+                        m_io_strand.wrap(boost::bind(&EthStratumClient::disconnect, this)));
+                    return;
                 }
             }
         }

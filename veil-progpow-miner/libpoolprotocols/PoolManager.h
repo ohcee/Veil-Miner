@@ -23,7 +23,7 @@ struct PoolSettings
 {
     std::vector<std::shared_ptr<URI>> connections;  // List of connection definitions
     unsigned getWorkPollInterval = 500;             // Interval (ms) between getwork requests
-    unsigned noWorkTimeout = 100000;       // If no new jobs in this number of seconds drop connection
+    unsigned noWorkTimeout = 900;       // If no new jobs in this number of seconds drop connection
     unsigned noResponseTimeout = 2;     // If no response in this number of seconds drop connection
     unsigned poolFailoverTimeout = 0;   // Return to primary pool after this number of minutes
     bool reportHashrate = false;        // Whether or not to report hashrate to pool
@@ -86,6 +86,7 @@ private:
     boost::asio::io_service::strand m_io_strand;
     boost::asio::deadline_timer m_failovertimer;
     boost::asio::deadline_timer m_submithrtimer;
+    boost::asio::deadline_timer m_reconnecttimer;
 
     std::unique_ptr<PoolClient> p_client = nullptr;
 
