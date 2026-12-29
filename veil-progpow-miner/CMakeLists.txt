@@ -10,7 +10,7 @@ cable_configure_toolchain(DEFAULT cxx11)
 cable_set_build_type(DEFAULT Release CONFIGURATION_TYPES Release RelWithDebInfo)
 
 project(veilminer)
-set(PROJECT_VERSION 1.1.3)
+set(PROJECT_VERSION 1.1.4)
 
 option(ETHASHCL "Build with OpenCL mining" ON)
 option(ETHASHCUDA "Build with CUDA mining" ON)
