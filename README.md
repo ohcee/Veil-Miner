@@ -17,8 +17,10 @@ Veil ProgPOW miner with CPU mining support for Apple Silicon (ARM) and GPU minin
 
 ### macOS (Apple Silicon — M1/M2/M3/M4)
 ```bash
-brew install cmake boost@1.85 openssl@3 pkg-config git
+brew install cmake openssl@3 pkg-config git
 ```
+Boost 1.85 is built from source in the steps below. Homebrew disabled its
+`boost@1.85` formula, and newer Boost does not have the APIs this code uses.
 
 ### Linux (Ubuntu/Debian)
 ```bash
@@ -56,13 +58,16 @@ cd Veil-Miner/veil-progpow-miner
 git clone https://github.com/ethereum/cable cmake/cable
 git clone https://github.com/hunter-packages/disabled-mode cmake/Hunter/disabled-mode
 
-# 3. Create build directory
+# 3. Build Boost 1.85, only needed once
+../scripts/macos-boost.sh
+
+# 4. Create build directory
 mkdir build && cd build
 
-# 4. Configure — CPU mining is auto-enabled on Apple Silicon
+# 5. Configure — CPU mining is auto-enabled on Apple Silicon
 cmake -DETHASHCPU=ON -DETHASHCL=OFF -DETHASHCUDA=OFF ..
 
-# 5. Build
+# 6. Build
 make -j$(sysctl -n hw.logicalcpu)
 ```
 

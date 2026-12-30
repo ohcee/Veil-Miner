@@ -87,6 +87,9 @@ public:
         return (m_session ? m_session->authorized.load(memory_order_relaxed) : false);
     }
 
+    // Seconds to wait before connecting again. Not 0 when the pool has banned us for now.
+    unsigned retryDelay() const { return m_retryDelay; }
+
     virtual string ActiveEndPoint()
     {
         return (m_connected.load(memory_order_relaxed) ? " [" + toString(m_endpoint) + "]" : "");
@@ -112,6 +115,8 @@ protected:
     boost::asio::ip::basic_endpoint<boost::asio::ip::tcp> m_endpoint;
 
     std::shared_ptr<URI> m_conn = nullptr;
+
+    unsigned m_retryDelay = 0;
 
     SolutionAccepted m_onSolutionAccepted;
     SolutionRejected m_onSolutionRejected;
