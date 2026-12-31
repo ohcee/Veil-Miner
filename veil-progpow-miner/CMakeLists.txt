@@ -64,6 +64,18 @@ if (APPLE)
     if (BREW_BOOST_PREFIX AND EXISTS "${BREW_BOOST_PREFIX}")
         set(BOOST_ROOT "${BREW_BOOST_PREFIX}")
     endif()
+    # Boost 1.85 does not compile against OpenSSL 4, which find_package prefers
+    # when Homebrew has both.
+    if (NOT OPENSSL_ROOT_DIR AND NOT DEFINED ENV{OPENSSL_ROOT_DIR})
+        execute_process(
+            COMMAND brew --prefix openssl@3
+            OUTPUT_VARIABLE BREW_OPENSSL_PREFIX
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET)
+        if (BREW_OPENSSL_PREFIX AND EXISTS "${BREW_OPENSSL_PREFIX}")
+            set(OPENSSL_ROOT_DIR "${BREW_OPENSSL_PREFIX}")
+        endif()
+    endif()
     # Homebrew ships .a alongside .dylib for both of these. Prefer the archives
     # so the binary survives a brew upgrade that bumps a soname.
     set(Boost_USE_STATIC_LIBS ON)
