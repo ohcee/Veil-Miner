@@ -36,6 +36,8 @@
 #endif
 #include <libpoolprotocols/PoolManager.h>
 
+#include "UpdateCheck.h"
+
 #if API_CORE
 #include <libapicore/ApiServer.h>
 #include <regex>
@@ -349,6 +351,8 @@ public:
 #endif
 
         app.add_flag("--noeval", m_FarmSettings.noEval, "");
+
+        app.add_flag("--no-update-check", m_noUpdateCheck, "");
 
         app.add_option("-L,--dag-load-mode", m_FarmSettings.dagLoadMode, "", true)->check(CLI::Range(1));
 
@@ -1013,6 +1017,8 @@ public:
                  << "                        found nonces. Trims some ms. from submission" << endl
                  << "                        time but it may increase rejected solution rate."
                  << endl
+                 << "    --no-update-check   FLAG Do not ask GitHub whether a newer version is out"
+                 << endl
                  << "    --list-devices      FLAG Lists the detected OpenCL/CUDA devices and "
                     "exits"
                  << endl
@@ -1211,6 +1217,10 @@ private:
         // Start PoolManager
         PoolManager::p().start();
 
+        std::unique_ptr<UpdateCheck> updateCheck;
+        if (!m_noUpdateCheck && m_mode == OperationMode::Mining)
+            updateCheck.reset(new UpdateCheck(veilminer_get_buildinfo()->project_version));
+
         // Initialize display timer as sleeper with proper interval
         m_cliDisplayTimer.expires_from_now(boost::posix_time::seconds(m_cliDisplayInterval));
         m_cliDisplayTimer.async_wait(m_io_strand.wrap(boost::bind(
@@ -1248,6 +1258,7 @@ private:
     MinerType m_minerType = MinerType::Mixed;
     OperationMode m_mode = OperationMode::None;
     bool m_shouldListDevices = false;
+    bool m_noUpdateCheck = false;
 
     FarmSettings m_FarmSettings;  // Operating settings for Farm
     PoolSettings m_PoolSettings;  // Operating settings for PoolManager
